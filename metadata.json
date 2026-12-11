@@ -1,0 +1,6 @@
+{
+  "name": "نظام متابعة بطاقات الانخراط",
+  "description": "منصة إدارية متكاملة لمتابعة الأمانات الولائية، ترقيم بطاقات الانخراط بسعر 100 دج للبطاقة، وحالات التسديد.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
