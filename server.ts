@@ -1071,7 +1071,7 @@ async function startServer() {
 
   app.post('/api/auth/login', (req: Request, res: Response) => {
     const username = trimStr(req.body?.username, 100);
-    const password = String(req.body?.password ?? '');
+    const password = String(req.body?.password ?? '').trim();
     if (!username || !password) {
       res.status(400).json({ error: 'يرجى إدخال اسم المستخدم والرقم السري.' });
       return;
@@ -1306,8 +1306,13 @@ async function startServer() {
   });
 
   app.post('/api/records/save-sheet', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
     const records = readRecordsFromDisk();
-    const savedCount = writeRecordsToAttachedSheet(records);
+    const totalSaved = writeRecordsToAttachedSheet(records);
+    const savedCount =
+      user.role === 'national'
+        ? totalSaved
+        : records.filter((r) => r.coordinator.trim() === user.username).length;
     res.json({ savedCount, lastSavedAt: new Date().toISOString() });
   });
 

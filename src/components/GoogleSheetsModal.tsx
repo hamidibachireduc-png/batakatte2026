@@ -248,9 +248,13 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <FileSpreadsheet className="w-5 h-5 text-emerald-400 shrink-0" />
             <div className="min-w-0">
-              <h2 className="text-base font-bold truncate">حفظ ومزامنة البيانات في الشيت</h2>
+              <h2 className="text-base font-bold truncate">
+                {isNational ? 'حفظ ومزامنة البيانات في الشيت' : 'حفظ البيانات في ملف الشيت'}
+              </h2>
               <p className="text-xs text-slate-300 mt-0.5 truncate">
-                الحفظ المباشر في Google Sheets وملف الشيت المرفق
+                {isNational
+                  ? 'الحفظ المباشر في Google Sheets وملف الشيت المرفق'
+                  : 'الحفظ الفوري والمباشر لتعديلات ولاياتك في الشيت المرفق'}
               </p>
             </div>
           </div>
@@ -294,15 +298,16 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             </button>
           </div>
 
-          {/* Google Sheets Cloud Sync Section */}
-          <div className="border border-slate-200 rounded-xl p-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">ربط وحفظ البيانات في Google Sheets</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  مزامنة السجلات الظاهرة في نطاقك ({records.length} سجل) مباشرة مع جدول Google Sheets.
-                </p>
-              </div>
+          {/* Google Sheets Cloud Sync Section (National Only) */}
+          {isNational ? (
+            <div className="border border-slate-200 rounded-xl p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">ربط وحفظ البيانات في Google Sheets</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    مزامنة السجلات الظاهرة في نطاقك ({records.length} سجل) مباشرة مع جدول Google Sheets.
+                  </p>
+                </div>
               {isNational && (
                 <a
                   href={`https://docs.google.com/spreadsheets/d/${encodeURIComponent(activeSpreadsheetId)}/edit`}
@@ -520,7 +525,12 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 )}
               </div>
             )}
-          </div>
+            </div>
+          ) : (
+            <div className="border border-slate-200 bg-slate-50 rounded-xl p-4 text-xs text-slate-600 leading-relaxed">
+              تُحفظ جميع تعديلاتك في نطاقك ({records.length} ولاية) تلقائياً في قاعدة البيانات وملف الشيت المرفق وتظهر مباشرة لدى الأمانة الوطنية (وطني). الوصول إلى جدول Google Sheets الوطني متاح لحساب الأمانة الوطنية فقط.
+            </div>
+          )}
         </div>
       </div>
     </div>
