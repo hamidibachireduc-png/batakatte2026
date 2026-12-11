@@ -1,4 +1,34 @@
 import { AppSettings, AuthUser, WilayaRecord, WilayaRecordDraft } from '../types';
+import {
+  isStaticToken,
+  staticBatchImportWilayas,
+  staticBatchUpdateSerialRanges,
+  staticCreateWilayaRecord,
+  staticDeleteWilayaRecord,
+  staticFetchAuthAccounts,
+  staticFetchRecordsAndSettings,
+  staticLoginWithCredentials,
+  staticSaveToAttachedSheetNow,
+  staticSyncWithSheetNow,
+  staticUpdateAppSettings,
+  staticUpdateWilayaRecord,
+  staticUploadBaridimobReceiptImage,
+} from './staticFallbackService';
+
+const isKnownStaticHost =
+  typeof window !== 'undefined' && /(^|\.)github\.io$/i.test(window.location.hostname);
+let useStaticMode = isKnownStaticHost;
+
+function shouldFallbackToStatic(res: Response): boolean {
+  if (res.status === 404 || res.status === 405 || res.status === 501) {
+    return true;
+  }
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.toLowerCase().includes('application/json') && !res.ok) {
+    return true;
+  }
+  return false;
+}
 
 async function apiRequest<T>(
   url: string,
@@ -19,6 +49,11 @@ async function apiRequest<T>(
     headers,
   });
 
+  if (shouldFallbackToStatic(res)) {
+    useStaticMode = true;
+    throw new Error('STATIC_HOSTING_FALLBACK');
+  }
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `خطأ في الاتصال بالخادم (${res.status})`);
@@ -27,23 +62,57 @@ async function apiRequest<T>(
 }
 
 export async function fetchAuthAccounts(): Promise<AuthUser[]> {
-  const data = await apiRequest<{ accounts: AuthUser[] }>('/api/auth/accounts');
-  return data.accounts;
+  if (useStaticMode) {
+    return staticFetchAuthAccounts();
+  }
+  try {
+    const data = await apiRequest<{ accounts: AuthUser[] }>('/api/auth/accounts');
+    if (!Array.isArray(data.accounts)) {
+      useStaticMode = true;
+      return staticFetchAuthAccounts();
+    }
+    return data.accounts;
+  } catch (err) {
+    if (useStaticMode || (err instanceof Error && err.message === 'STATIC_HOSTING_FALLBACK')) {
+      useStaticMode = true;
+      return staticFetchAuthAccounts();
+    }
+    useStaticMode = true;
+    return staticFetchAuthAccounts();
+  }
 }
 
 export async function loginWithCredentials(
   username: string,
   password: string
 ): Promise<{ token: string; user: AuthUser }> {
-  return apiRequest<{ token: string; user: AuthUser }>('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ username, password }),
-  });
+  if (useStaticMode) {
+    return staticLoginWithCredentials(username, password);
+  }
+  try {
+    return await apiRequest<{ token: string; user: AuthUser }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  } catch (err) {
+    if (useStaticMode || (err instanceof Error && err.message === 'STATIC_HOSTING_FALLBACK')) {
+      useStaticMode = true;
+      return staticLoginWithCredentials(username, password);
+    }
+    if (err instanceof TypeError) {
+      useStaticMode = true;
+      return staticLoginWithCredentials(username, password);
+    }
+    throw err;
+  }
 }
 
 export async function fetchRecordsAndSettings(
   token: string
 ): Promise<{ records: WilayaRecord[]; settings: AppSettings }> {
+  if (useStaticMode || isStaticToken(token)) {
+    return staticFetchRecordsAndSettings(token);
+  }
   return apiRequest<{ records: WilayaRecord[]; settings: AppSettings }>(
     '/api/records',
     { method: 'GET' },
@@ -55,6 +124,9 @@ export async function createWilayaRecord(
   token: string,
   draft: WilayaRecordDraft
 ): Promise<WilayaRecord> {
+  if (useStaticMode || isStaticToken(token)) {
+    return staticCreateWilayaRecord(token, draft);
+  }
   const data = await apiRequest<{ record: WilayaRecord }>(
     '/api/records',
     {
@@ -71,6 +143,9 @@ export async function updateWilayaRecord(
   recordId: string,
   draft: WilayaRecordDraft
 ): Promise<WilayaRecord> {
+  if (useStaticMode || isStaticToken(token)) {
+    return staticUpdateWilayaRecord(token, recordId, draft);
+  }
   const data = await apiRequest<{ record: WilayaRecord }>(
     `/api/records/${encodeURIComponent(recordId)}`,
     {
@@ -83,6 +158,10 @@ export async function updateWilayaRecord(
 }
 
 export async function deleteWilayaRecord(token: string, recordId: string): Promise<void> {
+  if (useStaticMode || isStaticToken(token)) {
+    staticDeleteWilayaRecord(token, recordId);
+    return;
+  }
   await apiRequest<{ success: boolean }>(
     `/api/records/${encodeURIComponent(recordId)}`,
     {
@@ -96,6 +175,9 @@ export async function batchImportWilayas(
   token: string,
   records: Array<WilayaRecordDraft & { id?: string }>
 ): Promise<{ added: number; updated: number }> {
+  if (useStaticMode || isStaticToken(token)) {
+    return staticBatchImportWilayas(token, records);
+  }
   return apiRequest<{ added: number; updated: number }>(
     '/api/records/import',
     {
@@ -117,6 +199,9 @@ export async function batchUpdateSerialRanges(
     serialPrefix: string;
   }>
 ): Promise<number> {
+  if (useStaticMode || isStaticToken(token)) {
+    return staticBatchUpdateSerialRanges(token, updates);
+  }
   const data = await apiRequest<{ updatedCount: number }>(
     '/api/records/batch-serials',
     {
@@ -132,6 +217,9 @@ export async function syncWithSheetNow(
   token: string,
   reset = false
 ): Promise<{ records: WilayaRecord[]; settings: AppSettings; added: number }> {
+  if (useStaticMode || isStaticToken(token)) {
+    return staticSyncWithSheetNow(token, reset);
+  }
   return apiRequest<{ records: WilayaRecord[]; settings: AppSettings; added: number }>(
     '/api/records/sync-sheet',
     {
@@ -145,6 +233,9 @@ export async function syncWithSheetNow(
 export async function saveToAttachedSheetNow(
   token: string
 ): Promise<{ savedCount: number; lastSavedAt: string }> {
+  if (useStaticMode || isStaticToken(token)) {
+    return staticSaveToAttachedSheetNow(token);
+  }
   return apiRequest<{ savedCount: number; lastSavedAt: string }>(
     '/api/records/save-sheet',
     {
@@ -158,6 +249,9 @@ export async function updateAppSettings(
   token: string,
   settings: { cardUnitPrice: number; seasonYear: string; serialPrefix: string }
 ): Promise<AppSettings> {
+  if (useStaticMode || isStaticToken(token)) {
+    return staticUpdateAppSettings(token, settings);
+  }
   const data = await apiRequest<{ settings: AppSettings }>(
     '/api/settings',
     {
@@ -170,6 +264,9 @@ export async function updateAppSettings(
 }
 
 export async function uploadBaridimobReceiptImage(token: string, file: File): Promise<string> {
+  if (useStaticMode || isStaticToken(token)) {
+    return staticUploadBaridimobReceiptImage(file);
+  }
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
     throw new Error('يُسمح فقط برفع صور بصيغة PNG أو JPG أو WebP.');
   }
@@ -200,7 +297,7 @@ export async function fetchAuthorizedReceiptBlobUrl(
   imageUrl: string
 ): Promise<string> {
   if (!imageUrl) return '';
-  if (/^https?:\/\//i.test(imageUrl)) return imageUrl;
+  if (/^(https?:\/\/|data:image\/)/i.test(imageUrl)) return imageUrl;
 
   const res = await fetch(imageUrl, {
     method: 'GET',
